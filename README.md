@@ -12,6 +12,9 @@
 
 配置是模型、音色和格式的权威来源，不依赖上游的模型模态推断。
 
+> 本项目的 GitHub 仓库名是 `tts-mcp`。npm registry 上的 `tts-mcp`
+> 是另一个项目；本仓库未发布到 npm，`package.json` 已设为 `private`。
+
 ## 能力
 
 - `tts_list_sources`：列出 source、模型、音色数量、格式和默认项；
@@ -27,6 +30,8 @@
 要求 Node.js >= 22。
 
 ```sh
+git clone https://github.com/lclalalalala/tts-mcp.git
+cd tts-mcp
 npm install
 npm run build
 cp examples/config.json ~/.config/tts-mcp/config.json
