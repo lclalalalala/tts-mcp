@@ -170,7 +170,7 @@ test("OpenAI-compatible adapter uses its own base URL and headers", async () => 
   const endpoint: SourceEndpoint = {
     baseUrl: "https://tts.example/v1/",
     apiKeyEnv: "DOUBAO_KEY",
-    headers: { "X-Client": "magpie-tts" },
+    headers: { "X-Client": "tts-mcp" },
   };
   const adapter = new OpenAICompatibleSpeechAdapter(
     new Map([["doubao", endpoint]]),
@@ -187,7 +187,7 @@ test("OpenAI-compatible adapter uses its own base URL and headers", async () => 
   assert.equal(calls[0]?.url, "https://tts.example/v1/audio/speech");
   const headers = headersOf(calls[0]?.init ?? {});
   assert.equal(headers.get("authorization"), "Bearer doubao-secret");
-  assert.equal(headers.get("x-client"), "magpie-tts");
+  assert.equal(headers.get("x-client"), "tts-mcp");
   assert.equal(bodyOf(calls[0]?.init ?? {}).response_format, "wav");
   assert.equal(raw.mimeType, "audio/wav");
 });
@@ -289,7 +289,7 @@ test("Volcengine adapter posts audio generation requests", async () => {
     apiKeyEnv: "VOLC_KEY",
     resourceId: "volc.service_type.10074",
     sampleRate: 24000,
-    headers: { "X-Client": "magpie-tts" },
+    headers: { "X-Client": "tts-mcp" },
   };
   const adapter = new VolcengineSpeechAdapter(
     new Map([["volcengine", endpoint]]),
@@ -304,7 +304,7 @@ test("Volcengine adapter posts audio generation requests", async () => {
   const headers = headersOf(calls[0]?.init ?? {});
   assert.equal(headers.get("x-api-key"), "volc-secret");
   assert.equal(headers.get("x-api-resource-id"), "volc.service_type.10074");
-  assert.equal(headers.get("x-client"), "magpie-tts");
+  assert.equal(headers.get("x-client"), "tts-mcp");
   assert.equal((headers.get("x-api-request-id") ?? "").length > 0, true);
   assert.equal(headers.get("authorization"), null);
   assert.deepEqual(bodyOf(calls[0]?.init ?? {}), {

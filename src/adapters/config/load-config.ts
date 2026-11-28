@@ -23,7 +23,7 @@ import {
 const DEFAULT_MAGPIE_BASE_URL = "http://127.0.0.1:3425";
 const DEFAULT_VOLCENGINE_BASE_URL = "https://openspeech.bytedance.com";
 const VOLCENGINE_FORMATS = new Set(["mp3", "wav", "pcm", "opus"]);
-const DEFAULT_OUTPUT_DIR = "~/.cache/magpie-tts/audio";
+const DEFAULT_OUTPUT_DIR = "~/.cache/tts-mcp/audio";
 const DEFAULT_LIMITS: TtsLimits = {
   maxTextChars: 16000,
   maxAudioBytes: 33554432,
@@ -349,8 +349,8 @@ export async function loadConfig(
 
   const requestedPath =
     options.configPath ??
-    env.MAGPIE_TTS_CONFIG ??
-    path.join(homeDir, ".config", "magpie-tts", "config.json");
+    env.TTS_MCP_CONFIG ??
+    path.join(homeDir, ".config", "tts-mcp", "config.json");
   const configPath = expandPath(requestedPath, env, homeDir);
 
   let text: string;

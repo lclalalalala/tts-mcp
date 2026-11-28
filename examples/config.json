@@ -3,7 +3,7 @@
     "baseUrl": "http://127.0.0.1:3425",
     "apiKeyEnv": "MAGPIE_API_KEY"
   },
-  "outputDir": "~/.cache/magpie-tts/audio",
+  "outputDir": "~/.cache/tts-mcp/audio",
   "limits": {
     "maxTextChars": 16000,
     "maxAudioBytes": 33554432,

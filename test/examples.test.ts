@@ -31,10 +31,10 @@ test("Claude plugin manifest points at the MCP bundle", async () => {
     mcpServers?: Record<string, { command?: string; args?: string[] }>;
   };
 
-  assert.equal(plugin.name, "magpie-tts");
+  assert.equal(plugin.name, "tts-mcp");
   assert.equal(plugin.mcpServers, "./.mcp.json");
-  assert.equal(mcp.mcpServers?.["magpie-tts"]?.command, "node");
-  assert.deepEqual(mcp.mcpServers?.["magpie-tts"]?.args, [
+  assert.equal(mcp.mcpServers?.["tts-mcp"]?.command, "node");
+  assert.deepEqual(mcp.mcpServers?.["tts-mcp"]?.args, [
     "${CLAUDE_PLUGIN_ROOT}/dist/cli.js",
   ]);
 });

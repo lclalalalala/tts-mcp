@@ -1,4 +1,4 @@
-# magpie-tts-mcp 架构设计
+# tts-mcp 架构设计
 
 > 状态：v0.2 架构基线
 > 设计模型：领域（domain）→ 应用（application）→ 适配器（adapters）
@@ -188,7 +188,7 @@ flowchart TD
 
 ### 5.5 出站：文件存储
 
-- 默认 `~/.cache/magpie-tts/audio`。
+- 默认 `~/.cache/tts-mcp/audio`。
 - 文件名：`<timestamp>-<source>-<hash>.<ext>`。
 - 使用 `fs/promises`，测试时注入临时目录。
 - 路径必须规范化，拒绝空路径。
@@ -258,7 +258,7 @@ stateDiagram-v2
   Stopped --> [*]
 ```
 
-- 直接给 agent：agent 启动 `npx -y magpie-tts-mcp` 子进程。
+- 直接给 agent：agent 启动本地 `dist/cli.js` 子进程。
 - 通过 Magpie：`magpie library mcp add` 注册为 command server；
   router 共享一份，空闲 `idle=` 秒后停止。
 - 不在启动时预加载模型、音色或网络资源。

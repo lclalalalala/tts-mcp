@@ -21,7 +21,7 @@ function result(format: SynthesisResult["format"] = "mp3"): SynthesisResult {
 }
 
 async function tempDir(): Promise<string> {
-  return mkdtemp(path.join(os.tmpdir(), "magpie-tts-store-"));
+  return mkdtemp(path.join(os.tmpdir(), "tts-mcp-store-"));
 }
 
 test("writes generated audio into the configured directory", async () => {

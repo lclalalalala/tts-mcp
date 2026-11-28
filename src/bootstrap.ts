@@ -44,7 +44,7 @@ export function createApplicationServer(
   version: string,
 ): ReturnType<typeof createMcpServer> {
   return createMcpServer(application.useCases, {
-    name: "magpie-tts-mcp",
+    name: "tts-mcp",
     version,
   });
 }

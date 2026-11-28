@@ -1,16 +1,16 @@
-# magpie-tts-mcp
+# tts-mcp
 
-一个按需启动的 stdio MCP 服务器，把 Magpie 已接入的 TTS provider、
-直连的 OpenAI-compatible 服务和火山引擎语音合成统一给所有 agent 使用。
+一个按需启动的 stdio MCP 服务器，把 Magpie、OpenAI-compatible 和
+火山引擎等 TTS provider 统一给所有 agent 使用。
 
 它解决四件事：
 
-- Magpie 已有 `POST /v1/audio/speech`，但没有面向 agent 的 TTS MCP；
-- Magpie 的模型列表不能可靠筛选 TTS 模型；
+- Magpie 等网关缺少面向 agent 的统一 TTS MCP；
+- 模型列表不能可靠筛选 TTS 模型；
 - 不是所有 TTS 服务都由 Magpie 管理，尤其是自有 API Key 的服务；
 - agent 需要一个稳定的音色目录、默认选择和多种音频格式。
 
-配置是模型、音色和格式的权威来源，不依赖 Magpie 的模型模态推断。
+配置是模型、音色和格式的权威来源，不依赖上游的模型模态推断。
 
 ## 能力
 
@@ -19,7 +19,7 @@
 - `tts_synthesize`：合成语音，返回 MCP 原生 `audio` content 和元数据；
 - 支持 `mp3`、`wav`、`opus`、`aac`、`flac`、`pcm`；
 - 支持火山引擎新版语音合成 HTTP API（`X-Api-Key` 单头鉴权）；
-- 默认把音频写入 `~/.cache/magpie-tts/audio`，也可指定路径或关闭落盘；
+- 默认把音频写入 `~/.cache/tts-mcp/audio`，也可指定路径或关闭落盘；
 - 启动时不访问网络；stdout 只用于 MCP JSON-RPC，日志走 stderr。
 
 ## 快速开始
@@ -29,7 +29,7 @@
 ```sh
 npm install
 npm run build
-cp examples/config.json ~/.config/magpie-tts/config.json
+cp examples/config.json ~/.config/tts-mcp/config.json
 node dist/cli.js --validate-config
 node dist/cli.js
 ```
@@ -37,8 +37,8 @@ node dist/cli.js
 配置文件按以下顺序查找：
 
 1. `--config <path>`
-2. 环境变量 `MAGPIE_TTS_CONFIG`
-3. `~/.config/magpie-tts/config.json`
+2. 环境变量 `TTS_MCP_CONFIG`
+3. `~/.config/tts-mcp/config.json`
 
 配置中的路径支持 `~` 和 `${ENV_NAME}`。密钥建议只写 `apiKeyEnv`，不要写进
 配置文件。
@@ -54,7 +54,7 @@ node dist/cli.js
     "baseUrl": "http://127.0.0.1:3425",
     "apiKeyEnv": "MAGPIE_API_KEY"
   },
-  "outputDir": "~/.cache/magpie-tts/audio",
+  "outputDir": "~/.cache/tts-mcp/audio",
   "defaultSource": "magpie",
   "sources": [
     {
@@ -123,7 +123,7 @@ node dist/cli.js
 | --- | --- |
 | `magpie.baseUrl` | Magpie 网关地址，默认 `http://127.0.0.1:3425` |
 | `magpie.apiKey` / `apiKeyEnv` | Magpie gateway key；loopback 通常不需要 |
-| `outputDir` | 默认输出目录，默认 `~/.cache/magpie-tts/audio` |
+| `outputDir` | 默认输出目录，默认 `~/.cache/tts-mcp/audio` |
 | `limits` | 文本长度、音频大小、超时、默认是否落盘 |
 | `defaultSource` | 未指定 source 时使用；只有一个 source 时自动选中 |
 | `sources[].type` | `magpie`、`openai-compatible` 或 `volcengine` |
@@ -199,9 +199,9 @@ URL 里的密钥、API Key 或 header 明文。
 ```json
 {
   "mcpServers": {
-    "magpie-tts": {
+    "tts-mcp": {
       "command": "node",
-      "args": ["/absolute/path/to/magpie-tts-mcp/dist/cli.js"]
+      "args": ["/absolute/path/to/tts-mcp/dist/cli.js"]
     }
   }
 }
@@ -210,20 +210,20 @@ URL 里的密钥、API Key 或 header 明文。
 通过 Magpie Library 托管，让 router 按需启动并在空闲后回收：
 
 ```sh
-magpie library mcp add magpie-tts idle=600 -- \
-  node "$PWD/dist/cli.js" --config "$HOME/.config/magpie-tts/config.json"
-magpie library mcp show magpie-tts
+magpie library mcp add tts-mcp idle=600 -- \
+  node "$PWD/dist/cli.js" --config "$HOME/.config/tts-mcp/config.json"
+magpie library mcp show tts-mcp
 ```
 
 `idle=600` 表示 10 分钟无调用后停止；下次调用自动重启。也可以设为
 `never` 保持常驻。
 
-## Magpie 插件
+## 插件与 Magpie Library
 
 本仓库同时是一个 Claude plugin bundle：
 
 - `.claude-plugin/plugin.json`：插件清单；
-- `.mcp.json`：声明 `magpie-tts` MCP server；
+- `.mcp.json`：声明 `tts-mcp` MCP server；
 - `dist/cli.js`：插件启动的 MCP 入口。
 
 先在仓库内构建，再导入 Magpie Library：

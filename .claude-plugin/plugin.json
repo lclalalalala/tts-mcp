@@ -1,9 +1,9 @@
 {
-  "name": "magpie-tts",
+  "name": "tts-mcp",
   "version": "0.2.0",
-  "description": "Unify Magpie-managed and direct TTS providers for every agent through one MCP server.",
+  "description": "Unify Magpie, OpenAI-compatible and Volcengine TTS providers for every agent through one MCP server.",
   "author": {
-    "name": "magpie-tts-mcp contributors"
+    "name": "tts-mcp contributors"
   },
   "license": "MIT",
   "mcpServers": "./.mcp.json"

@@ -1,4 +1,4 @@
-# magpie-tts-mcp 需求文档
+# tts-mcp 需求文档
 
 > 状态：v0.2 需求基线
 > 日期：2026-11-28
@@ -123,8 +123,8 @@ adapter 接口必须允许这些实现无侵入加入。
 ### FR-1 配置加载
 
 - 支持 `--config <path>`。
-- 支持环境变量 `MAGPIE_TTS_CONFIG`。
-- 默认查找 `~/.config/magpie-tts/config.json`。
+- 支持环境变量 `TTS_MCP_CONFIG`。
+- 默认查找 `~/.config/tts-mcp/config.json`。
 - 支持 `~` 和环境变量展开。
 - 配置缺失时给出明确错误和示例路径。
 - 配置文件格式错误时给出字段路径和原因。
@@ -199,7 +199,7 @@ adapter 接口必须允许这些实现无侵入加入。
 
 ### FR-8 文件存储
 
-- 默认目录：`~/.cache/magpie-tts/audio`。
+- 默认目录：`~/.cache/tts-mcp/audio`。
 - 文件名包含时间、source、短哈希，扩展名由格式决定。
 - 目录不存在时自动创建。
 - 只允许写入配置指定目录或用户显式传入的路径。
@@ -217,7 +217,7 @@ adapter 接口必须允许这些实现无侵入加入。
 
 ### FR-10 CLI
 
-- `magpie-tts-mcp` 默认启动 stdio MCP。
+- `tts-mcp` 默认启动 stdio MCP。
 - `--config <path>` 指定配置。
 - `--validate-config` 验证配置并输出摘要，不启动 MCP。
 - `--version` 输出版本。
@@ -230,7 +230,7 @@ adapter 接口必须允许这些实现无侵入加入。
     "baseUrl": "http://127.0.0.1:3425",
     "apiKeyEnv": "MAGPIE_API_KEY"
   },
-  "outputDir": "~/.cache/magpie-tts/audio",
+  "outputDir": "~/.cache/tts-mcp/audio",
   "limits": {
     "maxTextChars": 16000,
     "maxAudioBytes": 33554432,

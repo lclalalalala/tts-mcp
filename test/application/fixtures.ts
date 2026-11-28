@@ -118,7 +118,7 @@ export interface SavedAudio {
 export class RecordingStore implements AudioStorePort {
   readonly saved: SavedAudio[] = [];
   failWith: Error | undefined;
-  returnedPath = "/tmp/magpie-tts/default.mp3";
+  returnedPath = "/tmp/tts-mcp/default.mp3";
 
   async save(result: SynthesisResult, path?: string): Promise<string> {
     if (this.failWith !== undefined) {

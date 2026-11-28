@@ -25,7 +25,7 @@ interface ParsedArgs {
   help: boolean;
 }
 
-const HELP = `Usage: magpie-tts-mcp [options]
+const HELP = `Usage: tts-mcp [options]
 
 Options:
   --config <path>      Use a specific TTS config file
@@ -34,7 +34,7 @@ Options:
   --help               Print this help
 
 Environment:
-  MAGPIE_TTS_CONFIG    Config path used when --config is omitted
+  TTS_MCP_CONFIG       Config path used when --config is omitted
 `;
 
 function usageError(message: string, details?: Record<string, unknown>): TtsError {
@@ -82,7 +82,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
 
 async function startStdioServer(useCases: TtsUseCases): Promise<void> {
   const server = createMcpServer(useCases, {
-    name: "magpie-tts-mcp",
+    name: "tts-mcp",
     version: VERSION,
   });
   const transport = new StdioServerTransport();

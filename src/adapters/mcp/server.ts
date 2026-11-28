@@ -78,7 +78,7 @@ export function createMcpServer(
   options: McpServerOptions = {},
 ): McpServer {
   const server = new McpServer({
-    name: options.name ?? "magpie-tts-mcp",
+    name: options.name ?? "tts-mcp",
     version: options.version ?? "0.1.0",
   });
 

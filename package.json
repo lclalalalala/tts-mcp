@@ -1,11 +1,12 @@
 {
-  "name": "magpie-tts-mcp",
+  "name": "tts-mcp",
   "version": "0.2.0",
-  "description": "A stdio MCP server that unifies Magpie and direct TTS providers for every agent",
+  "description": "A stdio MCP server that unifies TTS providers for every agent",
   "type": "module",
+  "private": true,
   "license": "MIT",
   "bin": {
-    "magpie-tts-mcp": "./dist/cli.js"
+    "tts-mcp": "./dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -28,6 +29,7 @@
   },
   "keywords": [
     "magpie",
+    "volcengine",
     "mcp",
     "tts",
     "text-to-speech",

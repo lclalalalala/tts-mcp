@@ -41,7 +41,7 @@ const rawConfig = {
       baseUrl: "https://tts.example/v1",
       apiKeyEnv: "DOUBAO_KEY",
       voiceDiscovery: true,
-      headers: { "X-Client": "magpie-tts" },
+      headers: { "X-Client": "tts-mcp" },
       defaultModel: "doubao-tts",
       models: [
         {
@@ -58,7 +58,7 @@ const rawConfig = {
 
 const env = {
   HOME: "/home/tester",
-  MAGPIE_TTS_CONFIG: "/env/config.json",
+  TTS_MCP_CONFIG: "/env/config.json",
   MAGPIE_KEY: "magpie-secret",
   DOUBAO_KEY: "doubao-secret",
 };
@@ -102,7 +102,7 @@ test("builds a catalog, limits and source endpoints from config", async () => {
   assert.equal(doubaoEndpoint?.baseUrl, "https://tts.example/v1");
   assert.equal(doubaoEndpoint?.apiKeyEnv, "DOUBAO_KEY");
   assert.equal(doubaoEndpoint?.discoverVoices, true);
-  assert.deepEqual(doubaoEndpoint?.headers, { "X-Client": "magpie-tts" });
+  assert.deepEqual(doubaoEndpoint?.headers, { "X-Client": "tts-mcp" });
 });
 
 test("applies defaults for a minimal Magpie config", async () => {
@@ -125,7 +125,7 @@ test("applies defaults for a minimal Magpie config", async () => {
   });
 
   assert.equal(loaded.catalog.defaultSource, "magpie");
-  assert.equal(loaded.outputDir, "/home/tester/.cache/magpie-tts/audio");
+  assert.equal(loaded.outputDir, "/home/tester/.cache/tts-mcp/audio");
   assert.deepEqual(loaded.limits, {
     maxTextChars: 16000,
     maxAudioBytes: 33554432,
@@ -163,7 +163,7 @@ test("uses explicit, env and default config lookup in order", async () => {
   });
   assert.equal(
     loads[2],
-    "/home/tester/.config/magpie-tts/config.json",
+    "/home/tester/.config/tts-mcp/config.json",
   );
 });
 

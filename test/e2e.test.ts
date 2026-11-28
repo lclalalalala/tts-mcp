@@ -26,7 +26,7 @@ function asToolResult(value: unknown): ToolResult {
 }
 
 test("serves TTS over a real stdio process and HTTP upstream", { timeout: 20000 }, async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "magpie-tts-e2e-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "tts-mcp-e2e-"));
   let lastBody: Record<string, unknown> | undefined;
 
   const upstream = createServer((request, response) => {
@@ -136,7 +136,7 @@ test("serves TTS over a real stdio process and HTTP upstream", { timeout: 20000 
 });
 
 test("serves Volcengine TTS over stdio and saves audio", { timeout: 20000 }, async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "magpie-tts-volc-e2e-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "tts-mcp-volc-e2e-"));
   let lastBody: Record<string, unknown> | undefined;
   let lastHeaders: Headers | undefined;
 
