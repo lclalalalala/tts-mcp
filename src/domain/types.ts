@@ -1,6 +1,6 @@
 import type { AudioFormat } from "./audio.js";
 
-export type SourceType = "magpie" | "openai-compatible";
+export type SourceType = "magpie" | "openai-compatible" | "volcengine";
 
 export interface Voice {
   id: string;

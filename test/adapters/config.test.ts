@@ -323,3 +323,83 @@ test("rejects unset environment variables used in config values", async () => {
       JSON.stringify(error.details).includes("MISSING_ROOT"),
   );
 });
+
+test("builds a Volcengine source endpoint with defaults", async () => {
+  const loaded = await load({
+    sources: [
+      {
+        id: "volcengine",
+        type: "volcengine",
+        apiKeyEnv: "VOLCENGINE_TTS_API_KEY",
+        resourceId: "volc.service_type.10074",
+        sampleRate: 24000,
+        defaultModel: "seed-audio-1.0",
+        models: [
+          {
+            id: "seed-audio-1.0",
+            voices: ["default", "zh_female_wanqudashu_moon_bigtts"],
+            formats: ["mp3", "wav", "pcm", "opus"],
+            defaultVoice: "default",
+            defaultFormat: "mp3",
+          },
+        ],
+      },
+    ],
+  });
+
+  const endpoint = loaded.endpoints.get("volcengine");
+  assert.equal(
+    endpoint?.baseUrl,
+    "https://openspeech.bytedance.com",
+  );
+  assert.equal(endpoint?.apiKeyEnv, "VOLCENGINE_TTS_API_KEY");
+  assert.equal(endpoint?.resourceId, "volc.service_type.10074");
+  assert.equal(endpoint?.sampleRate, 24000);
+});
+
+test("validates Volcengine credentials and formats", async () => {
+  const baseSource = {
+    id: "volcengine",
+    type: "volcengine",
+    models: [
+      {
+        id: "seed-audio-1.0",
+        voices: ["default"],
+        formats: ["mp3"],
+        defaultVoice: "default",
+      },
+    ],
+    defaultModel: "seed-audio-1.0",
+  };
+
+  await assert.rejects(
+    load({ sources: [baseSource] }),
+    (error: unknown) =>
+      error instanceof TtsError &&
+      error.code === "CONFIG_INVALID" &&
+      JSON.stringify(error.details).includes("apiKey"),
+  );
+
+  await assert.rejects(
+    load({
+      sources: [
+        {
+          ...baseSource,
+          apiKeyEnv: "VOLCENGINE_TTS_API_KEY",
+          models: [
+            {
+              id: "seed-audio-1.0",
+              voices: ["default"],
+              formats: ["flac"],
+              defaultVoice: "default",
+            },
+          ],
+        },
+      ],
+    }),
+    (error: unknown) =>
+      error instanceof TtsError &&
+      error.code === "CONFIG_INVALID" &&
+      JSON.stringify(error.details).includes("formats.0"),
+  );
+});

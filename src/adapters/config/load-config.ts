@@ -21,6 +21,8 @@ import {
 } from "./schema.js";
 
 const DEFAULT_MAGPIE_BASE_URL = "http://127.0.0.1:3425";
+const DEFAULT_VOLCENGINE_BASE_URL = "https://openspeech.bytedance.com";
+const VOLCENGINE_FORMATS = new Set(["mp3", "wav", "pcm", "opus"]);
 const DEFAULT_OUTPUT_DIR = "~/.cache/magpie-tts/audio";
 const DEFAULT_LIMITS: TtsLimits = {
   maxTextChars: 16000,
@@ -168,6 +170,16 @@ function validateCatalog(
         message: "openai-compatible sources require a baseUrl",
       });
     }
+    if (
+      source.type === "volcengine" &&
+      parsedSource?.apiKey === undefined &&
+      parsedSource?.apiKeyEnv === undefined
+    ) {
+      issues.push({
+        path: `sources.${sourceIndex}.apiKey`,
+        message: "volcengine sources require an apiKey or apiKeyEnv",
+      });
+    }
 
     source.models.forEach((model, modelIndex) => {
       const effectiveVoices =
@@ -185,6 +197,20 @@ function validateCatalog(
         issues.push({
           path: `sources.${sourceIndex}.models.${modelIndex}.formats`,
           message: "at least one audio format is required",
+        });
+      }
+      if (source.type === "volcengine") {
+        effectiveFormats.forEach((format, formatIndex) => {
+          if (!VOLCENGINE_FORMATS.has(format)) {
+            const path =
+              model.formats.length > 0
+                ? `sources.${sourceIndex}.models.${modelIndex}.formats.${formatIndex}`
+                : `sources.${sourceIndex}.formats.${formatIndex}`;
+            issues.push({
+              path,
+              message: `volcengine does not support ${format}`,
+            });
+          }
         });
       }
 
@@ -256,11 +282,13 @@ function buildEndpoint(
   env: NodeJS.ProcessEnv,
 ): SourceEndpoint {
   const magpie = parsed.magpie;
-  const rawBaseUrl =
-    source.baseUrl ??
-    (source.type === "magpie"
-      ? magpie?.baseUrl ?? DEFAULT_MAGPIE_BASE_URL
-      : undefined);
+  let rawBaseUrl = source.baseUrl;
+  if (rawBaseUrl === undefined && source.type === "magpie") {
+    rawBaseUrl = magpie?.baseUrl ?? DEFAULT_MAGPIE_BASE_URL;
+  }
+  if (rawBaseUrl === undefined && source.type === "volcengine") {
+    rawBaseUrl = DEFAULT_VOLCENGINE_BASE_URL;
+  }
 
   if (rawBaseUrl === undefined) {
     throw configInvalid("source endpoint is incomplete", [
@@ -302,6 +330,12 @@ function buildEndpoint(
   }
   if (source.voiceDiscovery === true) {
     endpoint.discoverVoices = true;
+  }
+  if (source.resourceId !== undefined) {
+    endpoint.resourceId = source.resourceId;
+  }
+  if (source.sampleRate !== undefined) {
+    endpoint.sampleRate = source.sampleRate;
   }
   return endpoint;
 }

@@ -33,13 +33,15 @@ export const modelSchema = z.object({
 
 export const sourceSchema = z.object({
   id: z.string().min(1),
-  type: z.enum(["magpie", "openai-compatible"]),
+  type: z.enum(["magpie", "openai-compatible", "volcengine"]),
   label: z.string().min(1).optional(),
   baseUrl: z.string().min(1).optional(),
   apiKey: z.string().min(1).optional(),
   apiKeyEnv: z.string().min(1).optional(),
   headers: z.record(z.string(), z.string()).optional(),
   voiceDiscovery: z.boolean().optional(),
+  resourceId: z.string().min(1).optional(),
+  sampleRate: z.number().int().positive().max(48000).optional(),
   models: z.array(modelSchema).min(1),
   voices: z.array(voiceRefSchema).optional(),
   formats: z.array(audioFormatSchema).optional(),

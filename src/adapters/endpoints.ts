@@ -6,6 +6,8 @@ export interface SourceEndpoint {
   apiKeyEnv?: string;
   headers?: Record<string, string>;
   discoverVoices?: boolean;
+  resourceId?: string;
+  sampleRate?: number;
 }
 
 export function joinUrl(baseUrl: string, suffix: string): string {
