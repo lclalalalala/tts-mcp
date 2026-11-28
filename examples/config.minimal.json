@@ -1,0 +1,18 @@
+{
+  "sources": [
+    {
+      "id": "magpie",
+      "type": "magpie",
+      "defaultModel": "tts-model",
+      "models": [
+        {
+          "id": "tts-model",
+          "voices": ["alloy"],
+          "formats": ["mp3"],
+          "defaultVoice": "alloy",
+          "defaultFormat": "mp3"
+        }
+      ]
+    }
+  ]
+}

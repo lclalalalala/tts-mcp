@@ -1,0 +1,235 @@
+# magpie-tts-mcp
+
+一个按需启动的 stdio MCP 服务器，把 Magpie 已接入的 TTS provider 和
+直连的 OpenAI-compatible TTS 服务统一给所有 agent 使用。
+
+它解决四件事：
+
+- Magpie 已有 `POST /v1/audio/speech`，但没有面向 agent 的 TTS MCP；
+- Magpie 的模型列表不能可靠筛选 TTS 模型；
+- 不是所有 TTS 服务都由 Magpie 管理，尤其是自有 API Key 的服务；
+- agent 需要一个稳定的音色目录、默认选择和多种音频格式。
+
+配置是模型、音色和格式的权威来源，不依赖 Magpie 的模型模态推断。
+
+## 能力
+
+- `tts_list_sources`：列出 source、模型、音色数量、格式和默认项；
+- `tts_list_voices`：列出指定 source/model 的音色，支持远端音色探测；
+- `tts_synthesize`：合成语音，返回 MCP 原生 `audio` content 和元数据；
+- 支持 `mp3`、`wav`、`opus`、`aac`、`flac`、`pcm`；
+- 默认把音频写入 `~/.cache/magpie-tts/audio`，也可指定路径或关闭落盘；
+- 启动时不访问网络；stdout 只用于 MCP JSON-RPC，日志走 stderr。
+
+## 快速开始
+
+要求 Node.js >= 22。
+
+```sh
+npm install
+npm run build
+cp examples/config.json ~/.config/magpie-tts/config.json
+node dist/cli.js --validate-config
+node dist/cli.js
+```
+
+配置文件按以下顺序查找：
+
+1. `--config <path>`
+2. 环境变量 `MAGPIE_TTS_CONFIG`
+3. `~/.config/magpie-tts/config.json`
+
+配置中的路径支持 `~` 和 `${ENV_NAME}`。密钥建议只写 `apiKeyEnv`，不要写进
+配置文件。
+
+完整示例见 [examples/config.json](examples/config.json)，最小示例见
+[examples/config.minimal.json](examples/config.minimal.json)。
+
+## 配置
+
+```json
+{
+  "magpie": {
+    "baseUrl": "http://127.0.0.1:3425",
+    "apiKeyEnv": "MAGPIE_API_KEY"
+  },
+  "outputDir": "~/.cache/magpie-tts/audio",
+  "defaultSource": "magpie",
+  "sources": [
+    {
+      "id": "magpie",
+      "type": "magpie",
+      "defaultModel": "openai/gpt-4o-mini-tts",
+      "models": [
+        {
+          "id": "openai/gpt-4o-mini-tts",
+          "voices": ["alloy", "coral", { "id": "sage", "label": "Sage" }],
+          "formats": ["mp3", "wav"],
+          "defaultVoice": "alloy",
+          "defaultFormat": "mp3"
+        }
+      ]
+    },
+    {
+      "id": "doubao",
+      "type": "openai-compatible",
+      "baseUrl": "https://tts.example.com/v1",
+      "apiKeyEnv": "DOUBAO_TTS_API_KEY",
+      "voiceDiscovery": true,
+      "models": [
+        {
+          "id": "doubao-tts",
+          "voices": ["zh_female_1"],
+          "formats": ["mp3", "wav"],
+          "defaultVoice": "zh_female_1",
+          "defaultFormat": "wav"
+        }
+      ]
+    }
+  ],
+  "limits": {
+    "maxTextChars": 16000,
+    "maxAudioBytes": 33554432,
+    "timeoutMs": 60000,
+    "defaultSave": true
+  }
+}
+```
+
+字段说明：
+
+| 字段 | 说明 |
+| --- | --- |
+| `magpie.baseUrl` | Magpie 网关地址，默认 `http://127.0.0.1:3425` |
+| `magpie.apiKey` / `apiKeyEnv` | Magpie gateway key；loopback 通常不需要 |
+| `outputDir` | 默认输出目录，默认 `~/.cache/magpie-tts/audio` |
+| `limits` | 文本长度、音频大小、超时、默认是否落盘 |
+| `defaultSource` | 未指定 source 时使用；只有一个 source 时自动选中 |
+| `sources[].type` | `magpie` 或 `openai-compatible` |
+| `sources[].baseUrl` | `openai-compatible` 必填，API 根路径（通常以 `/v1` 结尾） |
+| `sources[].headers` | 额外请求头，值支持 `${ENV}` |
+| `sources[].voiceDiscovery` | `openai-compatible` 是否探测 `/audio/voices` |
+| `models[].voices` | 字符串或对象；对象支持 `label`、`language`、`gender`、`tags` |
+| `models[].formats` | 该模型支持的格式；为空时继承 source |
+| `defaultModel` / `defaultVoice` / `defaultFormat` | source 和 model 都可声明，model 优先 |
+
+选择顺序：请求显式参数 → model 默认 → source 默认 → 唯一候选 →
+无法确定时返回结构化错误，不猜测。
+
+## MCP 工具
+
+### `tts_list_sources`
+
+无参数。返回 source、类型、是否默认、模型、格式和音色数量。不会返回
+URL 里的密钥、API Key 或 header 明文。
+
+### `tts_list_voices`
+
+参数：
+
+- `source`：可选；
+- `model`：可选。
+
+返回 voice id、label、语言、性别、标签、默认音色、格式和 warning。
+远端音色探测失败时保留静态配置，并把 warning 放在结果里，不阻断列表。
+
+### `tts_synthesize`
+
+参数：
+
+- `text`：必填；
+- `source` / `model` / `voice` / `format`：可选；
+- `speed` / `instructions`：可选；
+- `save`：可选，默认 `true`；
+- `path`：可选，输出文件或目录。
+
+返回一个文本元数据 content 和一个 MCP `audio` content。失败时返回
+`isError: true` 和结构化错误，不返回半截音频。
+
+## 接入 Agent
+
+普通 MCP 客户端使用 stdio：
+
+```json
+{
+  "mcpServers": {
+    "magpie-tts": {
+      "command": "node",
+      "args": ["/absolute/path/to/magpie-tts-mcp/dist/cli.js"]
+    }
+  }
+}
+```
+
+通过 Magpie Library 托管，让 router 按需启动并在空闲后回收：
+
+```sh
+magpie library mcp add magpie-tts idle=600 -- \
+  node "$PWD/dist/cli.js" --config "$HOME/.config/magpie-tts/config.json"
+magpie library mcp show magpie-tts
+```
+
+`idle=600` 表示 10 分钟无调用后停止；下次调用自动重启。也可以设为
+`never` 保持常驻。
+
+## Magpie 插件
+
+本仓库同时是一个 Claude plugin bundle：
+
+- `.claude-plugin/plugin.json`：插件清单；
+- `.mcp.json`：声明 `magpie-tts` MCP server；
+- `dist/cli.js`：插件启动的 MCP 入口。
+
+先在仓库内构建，再导入 Magpie Library：
+
+```sh
+npm run build
+magpie library plugin import "$PWD"
+```
+
+Magpie 的 `tools-*` 插件会被聚合到 `/mcp/magpie/tools`；本项目选择独立
+MCP，是为了绕开 Magpie 当前缺少 TTS 模型筛选的问题，并让 AK/SK 直连
+adapter 后续可以独立扩展。两者对 agent 的调用方式是等价的。
+
+更多说明见 [docs/magpie-integration.md](docs/magpie-integration.md)。
+
+## 生命周期
+
+- 只有 stdio transport，不监听端口；
+- 冷启动只读配置和本地文件，不访问网络；
+- 由 agent 直接拉起，进程随 agent 关闭；
+- 由 Magpie MCP router 托管时，多 agent 共用一份，空闲后停止；
+- 音频落盘是可选副作用，`save: false` 时完全不写文件。
+
+## 开发
+
+```sh
+npm test          # 领域、应用、适配器、协议和 e2e
+npm run typecheck
+npm run build
+```
+
+分层结构：
+
+```text
+src/domain/        纯领域规则
+src/application/   用例、端口、选择策略
+src/adapters/      config、tts、storage、mcp
+src/cli.ts         组合根
+```
+
+详见 [docs/architecture.md](docs/architecture.md)。
+
+## 当前限制
+
+- v0.1 直连类型是 `openai-compatible`；
+- 火山、DashScope 等厂商自有 AK/SK 签名协议通过新增 `SpeechPort`
+  adapter 接入，领域层和应用层不需要改动；
+- 在专有 AK/SK adapter 完成前，可以先用厂商的 OpenAI-compatible
+  网关或本地代理作为 `openai-compatible` source；
+- 上游 Magpie 的原生 TTS MCP 仍可关注
+  [issue #8056](https://github.com/yetone/magpie/issues/8056)。
+
+## License
+
+MIT

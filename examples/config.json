@@ -1,0 +1,54 @@
+{
+  "magpie": {
+    "baseUrl": "http://127.0.0.1:3425",
+    "apiKeyEnv": "MAGPIE_API_KEY"
+  },
+  "outputDir": "~/.cache/magpie-tts/audio",
+  "limits": {
+    "maxTextChars": 16000,
+    "maxAudioBytes": 33554432,
+    "timeoutMs": 60000,
+    "defaultSave": true
+  },
+  "defaultSource": "magpie",
+  "sources": [
+    {
+      "id": "magpie",
+      "type": "magpie",
+      "label": "Magpie managed TTS",
+      "defaultModel": "openai/gpt-4o-mini-tts",
+      "models": [
+        {
+          "id": "openai/gpt-4o-mini-tts",
+          "label": "OpenAI TTS via Magpie",
+          "voices": ["alloy", "coral", "sage"],
+          "formats": ["mp3", "opus", "aac", "flac", "wav", "pcm"],
+          "defaultVoice": "alloy",
+          "defaultFormat": "mp3"
+        }
+      ]
+    },
+    {
+      "id": "doubao",
+      "type": "openai-compatible",
+      "label": "Doubao TTS",
+      "baseUrl": "https://tts.example.com/v1",
+      "apiKeyEnv": "DOUBAO_TTS_API_KEY",
+      "voiceDiscovery": true,
+      "defaultModel": "doubao-tts",
+      "models": [
+        {
+          "id": "doubao-tts",
+          "label": "Doubao TTS",
+          "voices": [
+            { "id": "zh_female_1", "label": "Female 1", "language": "zh" },
+            { "id": "zh_male_1", "label": "Male 1", "language": "zh" }
+          ],
+          "formats": ["mp3", "wav"],
+          "defaultVoice": "zh_female_1",
+          "defaultFormat": "wav"
+        }
+      ]
+    }
+  ]
+}
