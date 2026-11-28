@@ -1,5 +1,7 @@
 # tts-mcp
 
+[![Release](https://img.shields.io/github/v/release/lclalalalala/tts-mcp?display_name=tag&sort=semver)](https://github.com/lclalalalala/tts-mcp/releases)
+
 一个按需启动的 stdio MCP 服务器，把 Magpie、OpenAI-compatible 和
 火山引擎等 TTS provider 统一给所有 agent 使用。
 
@@ -306,4 +308,4 @@ src/cli.ts         组合根
 
 ## License
 
-MIT
+[MIT](LICENSE)
