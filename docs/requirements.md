@@ -23,7 +23,7 @@ TTS 能力和外部 TTS 服务统一成一组稳定工具，供所有 agent 使�
 3. Magpie 未接入的服务可通过直连 adapter 接入，支持 API Key、AK/SK
    等不同鉴权方式。
 4. 由配置文件明确声明哪些模型是 TTS 模型、有哪些音色、支持哪些格式，
-   不依赖 Magpie 当前缺失的模型模态筛选。
+   不依赖 Magpie 当前对 TTS 不可靠的模型模态筛选。
 5. 不常驻后台。使用 stdio transport，由 agent 或 Magpie MCP router
    按需启动，空闲后退出。
 

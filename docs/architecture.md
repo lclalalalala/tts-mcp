@@ -82,9 +82,10 @@ domain -/-> application/adapters
 
 ### 3.3 为什么配置驱动
 
-Magpie 的 `/v1/models` 当前不暴露模型的 `Inputs/Outputs` 模态，且没有
-统一的音色目录。因此领域层不尝试“猜测所有 TTS 模型”，而是把配置作为
-权威目录；Magpie adapter 的模型发现仅作为可选补充。
+Magpie 的 `/v1/models` 虽然会为部分对话模型返回 `modalities`，但当前
+TTS 模型的该字段为 `null`，且没有统一的音色目录。因此领域层不尝试
+“猜测所有 TTS 模型”，而是把配置作为权威目录；Magpie adapter 的模型
+发现仅作为可选补充。
 
 ## 4. 应用层
 
