@@ -1,0 +1,10 @@
+{
+  "name": "magpie-tts",
+  "version": "0.1.0",
+  "description": "Unify Magpie-managed and direct TTS providers for every agent through one MCP server.",
+  "author": {
+    "name": "magpie-tts-mcp contributors"
+  },
+  "license": "MIT",
+  "mcpServers": "./.mcp.json"
+}

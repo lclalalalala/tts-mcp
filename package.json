@@ -19,6 +19,8 @@
     "dist",
     "docs",
     "examples",
+    ".claude-plugin",
+    ".mcp.json",
     "README.md"
   ],
   "engines": {
@@ -34,6 +36,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/cli.ts",
+    "prepack": "npm run build",
     "start": "node dist/cli.js",
     "test": "node --import tsx --test test/domain/*.test.ts test/application/*.test.ts test/adapters/*.test.ts test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
