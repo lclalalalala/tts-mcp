@@ -49,6 +49,32 @@
           "defaultFormat": "wav"
         }
       ]
+    },
+    {
+      "id": "volcengine",
+      "type": "volcengine",
+      "label": "Volcengine Doubao audio generation",
+      "apiKeyEnv": "VOLCENGINE_TTS_API_KEY",
+      "resourceId": "volc.service_type.10074",
+      "sampleRate": 24000,
+      "defaultModel": "seed-audio-1.0",
+      "models": [
+        {
+          "id": "seed-audio-1.0",
+          "label": "Seed Audio 1.0",
+          "voices": [
+            { "id": "default", "label": "Service default voice" },
+            {
+              "id": "zh_female_vv_uranus_bigtts",
+              "label": "Vivi 2.0",
+              "language": "zh"
+            }
+          ],
+          "formats": ["mp3", "wav", "pcm", "opus"],
+          "defaultVoice": "default",
+          "defaultFormat": "mp3"
+        }
+      ]
     }
   ]
 }

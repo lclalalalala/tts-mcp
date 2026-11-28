@@ -1,6 +1,6 @@
 # magpie-tts-mcp 架构设计
 
-> 状态：v0.1 架构基线
+> 状态：v0.2 架构基线
 > 设计模型：领域（domain）→ 应用（application）→ 适配器（adapters）
 
 ## 1. 设计原则
@@ -9,7 +9,7 @@
 2. **应用层只依赖端口**：定义用例和接口，不知道 Magpie、OpenAI 或 MCP。
 3. **适配器实现端口**：所有外部系统都在适配器层替换。
 4. **配置是 TTS 能力的权威来源**：模型、音色、格式由配置声明。
-5. **stdio 优先**：v0.1 不引入常驻 HTTP 服务。
+5. **stdio 优先**：不引入常驻 HTTP 服务。
 6. **错误可控**：外部错误转换为领域错误，MCP 层只负责协议映射。
 
 ## 2. 目录与依赖方向
@@ -20,7 +20,7 @@ src/
   application/     # 用例、端口、选择策略
   adapters/
     config/        # JSON 配置读取与校验
-    tts/           # Magpie、OpenAI-compatible 等出站适配器
+    tts/           # Magpie、OpenAI-compatible、Volcengine 等出站适配器
     storage/       # 音频落盘
     mcp/           # stdio MCP 入站适配器
   cli.ts           # 组合根
@@ -38,6 +38,7 @@ flowchart LR
   Domain[Domain model]
   Magpie[Magpie HTTP adapter]
   OpenAI[OpenAI-compatible adapter]
+  Volc[Volcengine adapter]
   Files[File audio adapter]
 
   Agent --> MCP
@@ -45,6 +46,7 @@ flowchart LR
   UseCase --> Domain
   UseCase --> Magpie
   UseCase --> OpenAI
+  UseCase --> Volc
   UseCase --> Files
 ```
 
@@ -167,19 +169,37 @@ flowchart TD
 - 支持可选 `/v1/audio/voices` 探测。
 - 适配器只处理协议差异，不决定模型/音色默认值。
 
-### 5.4 出站：文件存储
+### 5.4 出站：Volcengine
+
+- 输入：已解析的 `SpeechInput`、source endpoint、环境变量。
+- 调用 `POST /api/v3/tts/create`，鉴权头为 `X-Api-Key`。
+- 请求映射：
+  - `text` → `text_prompt`；
+  - `voiceId` 非 `default` → `references[0].speaker`；
+  - `format` → `audio_config.format`（`opus` → `ogg_opus`）；
+  - `speed` → `speech_rate`，范围 `[-50, 100]`；
+  - `sampleRate` → `audio_config.sample_rate`。
+- 响应是 JSON，`audio` 字段为 Base64；解码后才交给应用层。
+- `opus` 映射到 `ogg_opus`，采样率固定 48000；按 Ogg 头部探测实际
+  codec，Vorbis 返回 `audio/ogg`。
+- 非 2xx、非零 `code`、缺少 `audio`、空音频都转为 `UPSTREAM_ERROR`。
+- 火山限制的 3000 字符在适配器层先校验，失败为 `TEXT_TOO_LONG`。
+- 音色目录来自配置；该协议没有稳定的公开音色列表接口，因此不做远端发现。
+
+### 5.5 出站：文件存储
 
 - 默认 `~/.cache/magpie-tts/audio`。
 - 文件名：`<timestamp>-<source>-<hash>.<ext>`。
 - 使用 `fs/promises`，测试时注入临时目录。
 - 路径必须规范化，拒绝空路径。
 
-### 5.5 适配器注册表
+### 5.6 适配器注册表
 
 ```ts
 const registry = new SpeechAdapterRegistry([
   new MagpieSpeechAdapter(...),
   new OpenAICompatibleSpeechAdapter(...),
+  new VolcengineSpeechAdapter(...),
 ]);
 ```
 

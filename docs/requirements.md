@@ -1,6 +1,6 @@
 # magpie-tts-mcp 需求文档
 
-> 状态：v0.1 需求基线
+> 状态：v0.2 需求基线
 > 日期：2026-11-28
 
 ## 1. 背景
@@ -29,7 +29,7 @@ TTS 能力和外部 TTS 服务统一成一组稳定工具，供所有 agent 使�
 
 ## 3. 非目标
 
-v0.1 不包含：
+当前版本不包含：
 
 - 图形化配置界面；
 - HTTP/SSE/Streamable HTTP transport；
@@ -61,22 +61,23 @@ v0.1 不包含：
 
 ## 5. 范围与能力
 
-### 5.1 v0.1 支持的 source 类型
+### 5.1 支持的 source 类型
 
 | 类型 | 说明 | 鉴权 |
 | --- | --- | --- |
 | `magpie` | 通过本地 Magpie 网关的 `/v1/audio/speech` 调用 | Magpie gateway key 或 loopback |
 | `openai-compatible` | 任意 OpenAI 兼容 `/v1/audio/speech` 服务 | Bearer API key |
+| `volcengine` | 火山引擎新版音频生成 HTTP API | `X-Api-Key` |
 
 ### 5.2 后续 adapter
 
-- `volcengine-aksk`：火山引擎 AK/SK 签名；
+- `volcengine-aksk`：火山引擎旧版 `X-Api-App-Id` + `X-Api-Access-Key`；
 - `dashscope`：阿里云 DashScope；
 - `azure-speech`；
 - `elevenlabs`；
 - 其他厂商自有协议。
 
-v0.1 的 adapter 接口必须允许这些实现无侵入加入。
+adapter 接口必须允许这些实现无侵入加入。
 
 ### 5.3 模型与音色
 
@@ -91,7 +92,7 @@ v0.1 的 adapter 接口必须允许这些实现无侵入加入。
 
 ### 5.4 音频格式
 
-v0.1 至少支持：
+至少支持：
 
 | 格式 | MIME |
 | --- | --- |
@@ -105,10 +106,11 @@ v0.1 至少支持：
 - 请求的格式必须在 source/model 支持集合内。
 - adapter 返回未知或缺失 Content-Type 时，按请求格式推断。
 - 返回 MCP 原生 `audio` content，同时可落盘。
+- 火山引擎只支持 `mp3`、`wav`、`pcm`、`opus`；配置校验阶段拒绝其他格式。
 
 ### 5.5 生命周期
 
-- v0.1 只提供 `stdio` transport。
+- 只提供 `stdio` transport。
 - 不在启动时访问网络；只读取配置和本地文件。
 - 支持被 agent 直接拉起，也支持通过 Magpie MCP router 托管：
   - router 内只运行一份；
@@ -178,7 +180,24 @@ v0.1 至少支持：
 - 支持配置 `/v1/audio/voices` 探测；探测失败不影响合成。
 - 允许同一服务配置多个模型和音色。
 
-### FR-7 文件存储
+### FR-7 火山引擎 adapter
+
+- 调用 `POST /api/v3/tts/create`。
+- 使用 `X-Api-Key` 单头鉴权，密钥只从环境变量或本地配置读取。
+- 请求体使用 `model`、`text_prompt`、`audio_config`、可选 `references`。
+- `default` voice 不发送 `references`；其他 voice id 作为
+  `references[0].speaker`。
+- `opus` 映射为 `ogg_opus`；默认采样率按格式取
+  `mp3=44100`、`wav/pcm=40000`、`opus=48000`。
+- `opus` 实际返回 Ogg 容器；若内容为 Vorbis，MIME 返回 `audio/ogg`。
+- `speed` 按 `(speed - 1) * 100` 映射到 `speech_rate`，限制在 `[-50, 100]`。
+- 文本上限 3000 字符。
+- 响应中的 Base64 `audio` 解码为二进制；HTTP 非 2xx 或非零 `code`
+  转为 `UPSTREAM_ERROR`。
+- `resourceId` 作为可选 `X-Api-Resource-Id`；资源未开通时保留上游
+  `status` 和错误正文供排查。
+
+### FR-8 文件存储
 
 - 默认目录：`~/.cache/magpie-tts/audio`。
 - 文件名包含时间、source、短哈希，扩展名由格式决定。
@@ -186,9 +205,9 @@ v0.1 至少支持：
 - 只允许写入配置指定目录或用户显式传入的路径。
 - 返回绝对路径。
 
-### FR-8 MCP 工具
+### FR-9 MCP 工具
 
-v0.1 暴露三个工具：
+暴露三个工具：
 
 1. `tts_list_sources`
 2. `tts_list_voices`
@@ -196,7 +215,7 @@ v0.1 暴露三个工具：
 
 工具名和参数必须有稳定 JSON Schema；描述面向模型，简洁说明何时使用。
 
-### FR-9 CLI
+### FR-10 CLI
 
 - `magpie-tts-mcp` 默认启动 stdio MCP。
 - `--config <path>` 指定配置。
@@ -247,6 +266,23 @@ v0.1 暴露三个工具：
           "formats": ["mp3", "wav"]
         }
       ]
+    },
+    {
+      "id": "volcengine",
+      "type": "volcengine",
+      "apiKeyEnv": "VOLCENGINE_TTS_API_KEY",
+      "resourceId": "volc.service_type.10074",
+      "sampleRate": 24000,
+      "defaultModel": "seed-audio-1.0",
+      "models": [
+        {
+          "id": "seed-audio-1.0",
+          "voices": ["default", "zh_female_vv_uranus_bigtts"],
+          "formats": ["mp3", "wav", "pcm", "opus"],
+          "defaultVoice": "default",
+          "defaultFormat": "mp3"
+        }
+      ]
     }
   ]
 }
@@ -262,6 +298,7 @@ v0.1 暴露三个工具：
 - `MODEL_NOT_FOUND`
 - `VOICE_NOT_FOUND`
 - `FORMAT_NOT_SUPPORTED`
+- `TEXT_TOO_LONG`
 - `AUTH_MISSING`
 - `UPSTREAM_ERROR`
 - `TIMEOUT`
@@ -291,10 +328,12 @@ v0.1 暴露三个工具：
 7. 配置错误、缺少音色、上游 4xx/5xx、超时、超大音频均有测试。
 8. `tts_list_sources` 不泄露配置中的 secret。
 9. 文档包含 Magpie Library 注册和按需启动说明。
+10. 火山引擎 adapter 的请求映射、Base64 解码、错误码和缺少密钥均有测试。
+11. 使用真实火山 API Key 时，能够区分鉴权/资源未开通和参数错误。
 
 ## 11. 后续迭代
 
-- v0.2：AK/SK adapter、更多厂商协议、HTTP transport；
+- v0.2：火山引擎 v3 单头鉴权 adapter（已完成）、更多厂商协议、HTTP transport；
 - v0.3：Magpie community Tools 插件包装；
 - v0.4：音色缓存、并发控制、批量合成；
 - v1.0：稳定配置 schema 和迁移工具。

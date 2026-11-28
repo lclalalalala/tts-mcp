@@ -1,7 +1,7 @@
 # magpie-tts-mcp
 
-一个按需启动的 stdio MCP 服务器，把 Magpie 已接入的 TTS provider 和
-直连的 OpenAI-compatible TTS 服务统一给所有 agent 使用。
+一个按需启动的 stdio MCP 服务器，把 Magpie 已接入的 TTS provider、
+直连的 OpenAI-compatible 服务和火山引擎语音合成统一给所有 agent 使用。
 
 它解决四件事：
 
@@ -18,6 +18,7 @@
 - `tts_list_voices`：列出指定 source/model 的音色，支持远端音色探测；
 - `tts_synthesize`：合成语音，返回 MCP 原生 `audio` content 和元数据；
 - 支持 `mp3`、`wav`、`opus`、`aac`、`flac`、`pcm`；
+- 支持火山引擎新版语音合成 HTTP API（`X-Api-Key` 单头鉴权）；
 - 默认把音频写入 `~/.cache/magpie-tts/audio`，也可指定路径或关闭落盘；
 - 启动时不访问网络；stdout 只用于 MCP JSON-RPC，日志走 stderr。
 
@@ -85,6 +86,26 @@ node dist/cli.js
           "defaultFormat": "wav"
         }
       ]
+    },
+    {
+      "id": "volcengine",
+      "type": "volcengine",
+      "apiKeyEnv": "VOLCENGINE_TTS_API_KEY",
+      "resourceId": "volc.service_type.10074",
+      "sampleRate": 24000,
+      "defaultModel": "seed-audio-1.0",
+      "models": [
+        {
+          "id": "seed-audio-1.0",
+          "voices": [
+            { "id": "default", "label": "Service default voice" },
+            { "id": "zh_female_vv_uranus_bigtts", "label": "Vivi 2.0" }
+          ],
+          "formats": ["mp3", "wav", "pcm", "opus"],
+          "defaultVoice": "default",
+          "defaultFormat": "mp3"
+        }
+      ]
     }
   ],
   "limits": {
@@ -105,16 +126,41 @@ node dist/cli.js
 | `outputDir` | 默认输出目录，默认 `~/.cache/magpie-tts/audio` |
 | `limits` | 文本长度、音频大小、超时、默认是否落盘 |
 | `defaultSource` | 未指定 source 时使用；只有一个 source 时自动选中 |
-| `sources[].type` | `magpie` 或 `openai-compatible` |
-| `sources[].baseUrl` | `openai-compatible` 必填，API 根路径（通常以 `/v1` 结尾） |
+| `sources[].type` | `magpie`、`openai-compatible` 或 `volcengine` |
+| `sources[].baseUrl` | `openai-compatible` 必填；`volcengine` 默认 `https://openspeech.bytedance.com` |
 | `sources[].headers` | 额外请求头，值支持 `${ENV}` |
 | `sources[].voiceDiscovery` | `openai-compatible` 是否探测 `/audio/voices` |
+| `sources[].resourceId` | 火山 `X-Api-Resource-Id`，可选；按控制台开通的资源填写 |
+| `sources[].sampleRate` | 火山输出采样率，可选；默认按格式取 44100/40000/48000 |
 | `models[].voices` | 字符串或对象；对象支持 `label`、`language`、`gender`、`tags` |
 | `models[].formats` | 该模型支持的格式；为空时继承 source |
 | `defaultModel` / `defaultVoice` / `defaultFormat` | source 和 model 都可声明，model 优先 |
 
 选择顺序：请求显式参数 → model 默认 → source 默认 → 唯一候选 →
 无法确定时返回结构化错误，不猜测。
+
+### 火山引擎
+
+`volcengine` source 调用 `POST https://openspeech.bytedance.com/api/v3/tts/create`：
+
+- 鉴权使用 `X-Api-Key`，密钥通过 `apiKeyEnv` 提供，不写进配置文件；
+- 支持 `mp3`、`wav`、`pcm`、`opus`；`opus` 在请求中映射为 `ogg_opus`；
+- `voices` 中的 `default` 表示不指定 speaker，使用服务的默认音色；
+- 其他 voice id 会作为 `references[0].speaker` 发送；
+- voice id 使用火山官方音色列表中的 Speaker ID，例如
+  `zh_female_vv_uranus_bigtts`；
+- `speed` 按 `(speed - 1) * 100` 映射到 API 的 `speech_rate`，范围
+  `[-50, 100]`；
+- 单次 `text` 最多 3000 字符，超出时返回 `TEXT_TOO_LONG`。
+- `opus` 请求会映射为 `ogg_opus`；实测服务返回 Ogg/Vorbis 容器，因此
+  MIME 会按内容探测为 `audio/ogg`，而不是 `audio/opus`。
+
+如果返回 HTTP 403 或 `requested resource not granted`，说明 API Key
+尚未开通对应资源。需要先在火山控制台开通语音合成服务，并确认
+`resourceId` 与控制台资源一致。
+
+真实服务测试结果见
+[docs/real-service-tests.md](docs/real-service-tests.md)。
 
 ## MCP 工具
 
@@ -222,11 +268,11 @@ src/cli.ts         组合根
 
 ## 当前限制
 
-- v0.1 直连类型是 `openai-compatible`；
-- 火山、DashScope 等厂商自有 AK/SK 签名协议通过新增 `SpeechPort`
-  adapter 接入，领域层和应用层不需要改动；
-- 在专有 AK/SK adapter 完成前，可以先用厂商的 OpenAI-compatible
-  网关或本地代理作为 `openai-compatible` source；
+- 火山引擎 adapter 目前只支持新版控制台的 `X-Api-Key` 单头鉴权；
+  旧版 `X-Api-App-Id` + `X-Api-Access-Key` 双头鉴权尚未实现；
+- 火山音色目录来自配置，不做远端音色发现；
+- DashScope 等厂商自有 AK/SK 签名协议通过新增 `SpeechPort` adapter
+  接入，领域层和应用层不需要改动；
 - 上游 Magpie 的原生 TTS MCP 仍可关注
   [issue #8056](https://github.com/yetone/magpie/issues/8056)。
 
