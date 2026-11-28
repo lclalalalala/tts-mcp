@@ -1,0 +1,50 @@
+{
+  "name": "magpie-tts-mcp",
+  "version": "0.1.0",
+  "description": "A stdio MCP server that unifies Magpie and direct TTS providers for every agent",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "magpie-tts-mcp": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "examples",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "magpie",
+    "mcp",
+    "tts",
+    "text-to-speech",
+    "agent"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx src/cli.ts",
+    "start": "node dist/cli.js",
+    "test": "node --import tsx --test test/domain/*.test.ts test/application/*.test.ts test/adapters/*.test.ts test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}
