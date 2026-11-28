@@ -39,6 +39,29 @@ node dist/cli.js --validate-config
 node dist/cli.js
 ```
 
+### 从 GitHub Release 安装
+
+推送 `v*` tag 会触发 GitHub Actions：运行测试、类型检查和构建，生成
+`tts-mcp-<version>.tgz` 与 `SHA256SUMS`，并创建 GitHub Release。
+
+```sh
+npm install -g \
+  https://github.com/lclalalalala/tts-mcp/releases/download/v0.2.0/tts-mcp-0.2.0.tgz
+tts-mcp --version
+```
+
+MCP 配置中可以直接使用 `tts-mcp` 作为 command。
+
+发布新版本：
+
+```sh
+npm version patch
+git push --follow-tags
+```
+
+`npm version` 会更新 `package.json`、创建提交和 tag；tag 必须是
+`v<package.json version>`，否则工作流会失败。
+
 配置文件按以下顺序查找：
 
 1. `--config <path>`
