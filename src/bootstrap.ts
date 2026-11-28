@@ -4,6 +4,7 @@ import type { LoadedConfig } from "./adapters/config/load-config.js";
 import { FileAudioStore } from "./adapters/storage/file-audio-store.js";
 import { MagpieSpeechAdapter } from "./adapters/tts/magpie.js";
 import { OpenAICompatibleSpeechAdapter } from "./adapters/tts/openai-compatible.js";
+import { VolcengineSpeechAdapter } from "./adapters/tts/volcengine.js";
 import { ListSources } from "./application/list-sources.js";
 import { ListVoices } from "./application/list-voices.js";
 import { SpeechAdapterRegistry } from "./application/registry.js";
@@ -19,6 +20,7 @@ export function createApplication(config: LoadedConfig): TtsApplication {
   const registry = new SpeechAdapterRegistry([
     new MagpieSpeechAdapter(config.endpoints),
     new OpenAICompatibleSpeechAdapter(config.endpoints),
+    new VolcengineSpeechAdapter(config.endpoints),
   ]);
   const store = new FileAudioStore(config.outputDir);
 

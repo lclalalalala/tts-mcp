@@ -4,6 +4,7 @@ import test from "node:test";
 import type { SourceEndpoint } from "../../src/adapters/endpoints.js";
 import { MagpieSpeechAdapter } from "../../src/adapters/tts/magpie.js";
 import { OpenAICompatibleSpeechAdapter } from "../../src/adapters/tts/openai-compatible.js";
+import { VolcengineSpeechAdapter } from "../../src/adapters/tts/volcengine.js";
 import { TtsError } from "../../src/domain/errors.js";
 import type { SpeechInput, TtsModel, TtsSource } from "../../src/domain/types.js";
 
@@ -244,4 +245,277 @@ test("OpenAI-compatible adapter skips discovery when disabled", async () => {
 
   assert.deepEqual(voices, []);
   assert.equal(calls.length, 0);
+});
+
+const volcInput: SpeechInput = {
+  text: "你好，火山语音合成。",
+  sourceId: "volcengine",
+  modelId: "seed-audio-1.0",
+  voiceId: "zh_female_wanqudashu_moon_bigtts",
+  format: "mp3",
+  speed: 1.2,
+};
+
+const volcInputWithoutSpeed: SpeechInput = {
+  text: volcInput.text,
+  sourceId: volcInput.sourceId,
+  modelId: volcInput.modelId,
+  voiceId: volcInput.voiceId,
+  format: volcInput.format,
+};
+
+function volcAudioResponse(bytes: number[], code = 0): Response {
+  const payload: Record<string, unknown> = {
+    audio: Buffer.from(bytes).toString("base64"),
+    duration: 1.5,
+    original_duration: 1.5,
+  };
+  if (code !== 0) {
+    payload.code = code;
+    payload.message = "requested resource not granted";
+  }
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+test("Volcengine adapter posts audio generation requests", async () => {
+  const { fetchImpl, calls } = recordingFetch(async () =>
+    volcAudioResponse([7, 8, 9]),
+  );
+  const endpoint: SourceEndpoint = {
+    baseUrl: "https://openspeech.bytedance.com/",
+    apiKeyEnv: "VOLC_KEY",
+    resourceId: "volc.service_type.10074",
+    sampleRate: 24000,
+    headers: { "X-Client": "magpie-tts" },
+  };
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([["volcengine", endpoint]]),
+    fetchImpl,
+    { VOLC_KEY: "volc-secret" },
+  );
+
+  const raw = await adapter.synthesize(volcInput);
+
+  assert.equal(calls[0]?.url, "https://openspeech.bytedance.com/api/v3/tts/create");
+  assert.equal(calls[0]?.init.method, "POST");
+  const headers = headersOf(calls[0]?.init ?? {});
+  assert.equal(headers.get("x-api-key"), "volc-secret");
+  assert.equal(headers.get("x-api-resource-id"), "volc.service_type.10074");
+  assert.equal(headers.get("x-client"), "magpie-tts");
+  assert.equal((headers.get("x-api-request-id") ?? "").length > 0, true);
+  assert.equal(headers.get("authorization"), null);
+  assert.deepEqual(bodyOf(calls[0]?.init ?? {}), {
+    model: "seed-audio-1.0",
+    text_prompt: "你好，火山语音合成。",
+    audio_config: {
+      format: "mp3",
+      sample_rate: 24000,
+      speech_rate: 20,
+    },
+    references: [{ speaker: "zh_female_wanqudashu_moon_bigtts" }],
+  });
+  assert.equal(raw.mimeType, "audio/mpeg");
+  assert.deepEqual([...raw.data], [7, 8, 9]);
+});
+
+test("Volcengine adapter omits references for the default voice", async () => {
+  const { fetchImpl, calls } = recordingFetch(async () =>
+    volcAudioResponse([1]),
+  );
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      ["volcengine", { baseUrl: "https://openspeech.bytedance.com", apiKey: "key" }],
+    ]),
+    fetchImpl,
+    {},
+  );
+
+  await adapter.synthesize({
+    ...volcInputWithoutSpeed,
+    voiceId: "default",
+  });
+
+  const body = bodyOf(calls[0]?.init ?? {});
+  assert.equal("references" in body, false);
+  assert.deepEqual(body.audio_config, {
+    format: "mp3",
+    sample_rate: 44100,
+  });
+  assert.equal(headersOf(calls[0]?.init ?? {}).get("x-api-resource-id"), null);
+});
+
+test("Volcengine adapter maps opus to ogg_opus", async () => {
+  const { fetchImpl, calls } = recordingFetch(async () =>
+    volcAudioResponse([2]),
+  );
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      [
+        "volcengine",
+        {
+          baseUrl: "https://openspeech.bytedance.com",
+          apiKey: "key",
+          sampleRate: 24000,
+        },
+      ],
+    ]),
+    fetchImpl,
+    {},
+  );
+
+  const raw = await adapter.synthesize({
+    ...volcInputWithoutSpeed,
+    voiceId: "default",
+    format: "opus",
+  });
+
+  assert.deepEqual(bodyOf(calls[0]?.init ?? {}).audio_config, {
+    format: "ogg_opus",
+    sample_rate: 48000,
+  });
+  assert.equal(raw.mimeType, "audio/opus");
+});
+
+test("Volcengine adapter reports Ogg Vorbis audio as audio/ogg", async () => {
+  const vorbis = Buffer.concat([
+    Buffer.from("OggS", "ascii"),
+    Buffer.alloc(20),
+    Buffer.from("vorbis", "ascii"),
+  ]);
+  const { fetchImpl } = recordingFetch(async () =>
+    new Response(
+      JSON.stringify({ audio: vorbis.toString("base64") }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      ["volcengine", { baseUrl: "https://openspeech.bytedance.com", apiKey: "key" }],
+    ]),
+    fetchImpl,
+    {},
+  );
+
+  const raw = await adapter.synthesize({
+    ...volcInputWithoutSpeed,
+    voiceId: "default",
+    format: "opus",
+  });
+
+  assert.equal(raw.mimeType, "audio/ogg");
+  assert.deepEqual([...raw.data], [...vorbis]);
+});
+
+test("Volcengine adapter clamps speech rate to the API range", async () => {
+  const { fetchImpl, calls } = recordingFetch(async () =>
+    volcAudioResponse([3]),
+  );
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      ["volcengine", { baseUrl: "https://openspeech.bytedance.com", apiKey: "key" }],
+    ]),
+    fetchImpl,
+    {},
+  );
+
+  await adapter.synthesize({ ...volcInput, speed: 3 });
+  await adapter.synthesize({ ...volcInput, speed: 0.1 });
+
+  assert.equal(
+    (bodyOf(calls[0]?.init ?? {}).audio_config as Record<string, unknown>)
+      .speech_rate,
+    100,
+  );
+  assert.equal(
+    (bodyOf(calls[1]?.init ?? {}).audio_config as Record<string, unknown>)
+      .speech_rate,
+    -50,
+  );
+});
+
+test("Volcengine adapter reports missing credentials", async () => {
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      [
+        "volcengine",
+        { baseUrl: "https://openspeech.bytedance.com", apiKeyEnv: "MISSING_KEY" },
+      ],
+    ]),
+    async () => volcAudioResponse([1]),
+    {},
+  );
+
+  await assert.rejects(adapter.synthesize(volcInput), (error: unknown) => {
+    return error instanceof TtsError && error.code === "AUTH_MISSING";
+  });
+});
+
+test("Volcengine adapter converts HTTP failures", async () => {
+  const { fetchImpl } = recordingFetch(async () =>
+    new Response(
+      JSON.stringify({
+        code: 45000030,
+        message: "[resource_id=volc.service_type.10074] requested resource not granted",
+      }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      ["volcengine", { baseUrl: "https://openspeech.bytedance.com", apiKey: "key" }],
+    ]),
+    fetchImpl,
+    {},
+  );
+
+  await assert.rejects(adapter.synthesize(volcInput), (error: unknown) => {
+    return (
+      error instanceof TtsError &&
+      error.code === "UPSTREAM_ERROR" &&
+      error.details?.status === 403 &&
+      String(error.details?.body).includes("requested resource not granted")
+    );
+  });
+});
+
+test("Volcengine adapter converts in-body error codes", async () => {
+  const { fetchImpl } = recordingFetch(async () =>
+    volcAudioResponse([1], 45000030),
+  );
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      ["volcengine", { baseUrl: "https://openspeech.bytedance.com", apiKey: "key" }],
+    ]),
+    fetchImpl,
+    {},
+  );
+
+  await assert.rejects(adapter.synthesize(volcInput), (error: unknown) => {
+    return (
+      error instanceof TtsError &&
+      error.code === "UPSTREAM_ERROR" &&
+      error.details?.code === 45000030
+    );
+  });
+});
+
+test("Volcengine adapter enforces the 3000 character limit", async () => {
+  const adapter = new VolcengineSpeechAdapter(
+    new Map([
+      ["volcengine", { baseUrl: "https://openspeech.bytedance.com", apiKey: "key" }],
+    ]),
+    async () => volcAudioResponse([1]),
+    {},
+  );
+
+  await assert.rejects(
+    adapter.synthesize({ ...volcInput, text: "a".repeat(3001) }),
+    (error: unknown) =>
+      error instanceof TtsError &&
+      error.code === "TEXT_TOO_LONG" &&
+      error.details?.limit === 3000,
+  );
 });
